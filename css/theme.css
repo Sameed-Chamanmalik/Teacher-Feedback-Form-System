@@ -94,6 +94,21 @@ tr:nth-child(even) td { background: #fcfcfe; }
 .toast { border-radius: 12px; }
 footer { background: #fff; border-top-color: #e8eaf2; }
 :focus-visible { outline: 3px solid rgba(79,70,229,.35); outline-offset: 2px; }
+.nav-links[hidden], [hidden] { display: none !important; }
+.auth-card { max-width: 700px; margin: 0 auto; }
+.auth-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.auth-fields input, .auth-fields select { width: 100%; }
+input[type=email], input[type=password] {
+  width: 100%; min-height: 46px; border: 1px solid #dfe3ef; border-radius: 10px;
+  background: #fbfcff; padding: 11px 13px; font: inherit;
+}
+input[type=email]:focus, input[type=password]:focus {
+  outline: 0; border-color: #827af1; background: #fff; box-shadow: 0 0 0 4px rgba(100,91,225,.12);
+}
+body[data-role="student"] header .nav { justify-content: flex-end; }
+@media (max-width: 600px) {
+  .auth-fields { grid-template-columns: 1fr; }
+}
 @media (max-width: 600px) {
   .nav { justify-content: space-between; padding-inline: 16px; }
   .nav-links { width: 100%; justify-content: space-between; }

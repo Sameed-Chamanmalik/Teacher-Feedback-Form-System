@@ -1,29 +1,9 @@
 /* =====================================================================
    1. DATA SERVICE
-   All reads and writes go through this object. It calls the Python
-   Flask REST API (/api/feedback, /api/teachers), or uses
-   localStorage when the page is opened without the server.
+   All data is read from and written to the authenticated Flask REST API.
    ===================================================================== */
-// When the page is served by Flask (http://localhost:8080) it uses the REST API.
-// When index.html is opened directly as a file, it falls back to localStorage.
-const USE_API = location.protocol.startsWith("http");
-const API_BASE = "/api";                            // same server as the page
+const API_BASE = "/api";
 
-const KEYS = { feedback: "tfs_feedback", teachers: "tfs_teachers", seq: "tfs_sequences" };
-
-// --- localStorage helpers (prototype storage only, not a real database) ---
-function readList(key) {
-  try { return JSON.parse(localStorage.getItem(key)) || []; } catch (e) { return []; }
-}
-function writeList(key, list) { localStorage.setItem(key, JSON.stringify(list)); }
-function nextId(name) {
-  const seq = JSON.parse(localStorage.getItem(KEYS.seq) || "{}");
-  seq[name] = (seq[name] || 0) + 1;
-  localStorage.setItem(KEYS.seq, JSON.stringify(seq));
-  return seq[name];
-}
-
-// --- REST helper used when USE_API = true ---
 async function api(method, path, body) {
   const res = await fetch(API_BASE + path, {
     method,
@@ -39,74 +19,16 @@ async function api(method, path, body) {
 }
 
 const DataService = {
-  // ---------- Feedback ----------
-  async getAllFeedback() {                           // GET /api/feedback
-    if (USE_API) return api("GET", "/feedback");
-    return readList(KEYS.feedback);
-  },
-  async getFeedbackById(id) {                        // GET /api/feedback/{id}
-    if (USE_API) return api("GET", "/feedback/" + id);
-    return readList(KEYS.feedback).find(f => f.id === id) || null;
-  },
-  async createFeedback(data) {                       // POST /api/feedback
-    if (USE_API) return api("POST", "/feedback", data);
-    const list = readList(KEYS.feedback);
-    const record = { ...data, id: nextId("feedback"), date: new Date().toISOString() };
-    list.push(record);
-    writeList(KEYS.feedback, list);
-    return record;
-  },
-  async updateFeedback(id, data) {                   // PUT /api/feedback/{id}
-    if (USE_API) return api("PUT", "/feedback/" + id, data);
-    const list = readList(KEYS.feedback);
-    const i = list.findIndex(f => f.id === id);
-    if (i === -1) throw new Error("Feedback not found");
-    list[i] = { ...list[i], ...data, id };
-    writeList(KEYS.feedback, list);
-    return list[i];
-  },
-  async deleteFeedback(id) {                         // DELETE /api/feedback/{id}
-    if (USE_API) return api("DELETE", "/feedback/" + id);
-    writeList(KEYS.feedback, readList(KEYS.feedback).filter(f => f.id !== id));
-  },
-
-  // ---------- Teachers ----------
-  async getAllTeachers() {                           // GET /api/teachers
-    if (USE_API) return api("GET", "/teachers");
-    return readList(KEYS.teachers);
-  },
-  async createTeacher(data) {                        // POST /api/teachers
-    if (USE_API) return api("POST", "/teachers", data);
-    const list = readList(KEYS.teachers);
-    const record = { ...data, id: nextId("teacher") };
-    list.push(record);
-    writeList(KEYS.teachers, list);
-    return record;
-  },
-  async updateTeacher(id, data) {                    // PUT /api/teachers/{id}
-    if (USE_API) return api("PUT", "/teachers/" + id, data);
-    const list = readList(KEYS.teachers);
-    const i = list.findIndex(t => t.id === id);
-    if (i === -1) throw new Error("Teacher not found");
-    list[i] = { ...list[i], ...data, id };
-    writeList(KEYS.teachers, list);
-    return list[i];
-  },
-  async deleteTeacher(id) {                          // DELETE /api/teachers/{id}
-    if (USE_API) return api("DELETE", "/teachers/" + id);
-    writeList(KEYS.teachers, readList(KEYS.teachers).filter(t => t.id !== id));
-  }
+  async getAllFeedback() { return api("GET", "/feedback"); },
+  async getFeedbackById(id) { return api("GET", "/feedback/" + id); },
+  async createFeedback(data) { return api("POST", "/feedback", data); },
+  async updateFeedback(id, data) { return api("PUT", "/feedback/" + id, data); },
+  async deleteFeedback(id) { return api("DELETE", "/feedback/" + id); },
+  async getAllTeachers() { return api("GET", "/teachers"); },
+  async createTeacher(data) { return api("POST", "/teachers", data); },
+  async updateTeacher(id, data) { return api("PUT", "/teachers/" + id, data); },
+  async deleteTeacher(id) { return api("DELETE", "/teachers/" + id); }
 };
-
-// Add a few starter teachers on the very first visit so the form is usable.
-function seedTeachers() {
-  if (USE_API || localStorage.getItem(KEYS.seq)) return;
-  [
-    { name: "Dr. Anita Rao", department: "Computer Science", subjects: ["Python Programming", "Data Structures"] },
-    { name: "Prof. Ramesh Kumar", department: "Computer Science", subjects: ["DBMS", "Operating Systems"] },
-    { name: "Dr. Meera Iyer", department: "Mathematics", subjects: ["Engineering Mathematics", "Discrete Mathematics"] }
-  ].forEach(t => DataService.createTeacher(t));
-}
 
 /* =====================================================================
    2. UI HELPERS
@@ -151,7 +73,7 @@ const RATING_FIELDS = [
 /* =====================================================================
    3. FEEDBACK FORM (used on the student page and in the admin edit modal)
    ===================================================================== */
-function feedbackFormHtml(prefix, submitLabel) {
+function feedbackFormHtml(prefix, submitLabel, studentOnly = false) {
   const opt = list => list.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("");
   const stars = name => {
     let html = `<div class="stars" id="${prefix}-${name}">`;
@@ -165,10 +87,12 @@ function feedbackFormHtml(prefix, submitLabel) {
     `<div class="${cls}"><label for="${prefix}-${id}">${label} <span class="req">*</span></label>${input}<div class="field-error" id="${prefix}-err-${id}"></div></div>`;
 
   return `<div class="form-grid">
+    ${studentOnly ? "" : `
     ${field("studentName", "Student Name", `<input type="text" id="${prefix}-studentName" maxlength="80">`)}
     ${field("usn", "USN / Student ID", `<input type="text" id="${prefix}-usn" maxlength="20" placeholder="e.g. 1AB21CS001">`)}
     ${field("department", "Department", `<select id="${prefix}-department"><option value="">Select department</option>${opt(DEPARTMENTS)}</select>`)}
     ${field("semester", "Semester", `<select id="${prefix}-semester"><option value="">Select semester</option>${opt(["1","2","3","4","5","6","7","8"])}</select>`)}
+    `}
     ${field("teacherId", "Teacher Name", `<select id="${prefix}-teacherId"><option value="">Select teacher</option></select>`)}
     ${field("subject", "Subject Name", `<select id="${prefix}-subject"><option value="">Select a teacher first</option></select>`)}
     ${RATING_FIELDS.map(([n, l]) => field(n, l, stars(n))).join("")}
@@ -177,7 +101,7 @@ function feedbackFormHtml(prefix, submitLabel) {
   </div>
   <div class="form-actions">
     <button type="submit" class="btn btn-primary">${submitLabel}</button>
-    <button type="reset" class="btn btn-outline">Clear Form</button>
+    ${studentOnly ? "" : '<button type="reset" class="btn btn-outline">Clear Form</button>'}
   </div>`;
 }
 
@@ -209,11 +133,12 @@ function getRating(prefix, name) {
 function readFeedbackForm(prefix) {
   const teacherId = Number($(prefix + "-teacherId").value) || 0;
   const teacher = teacherCache.find(t => t.id === teacherId);
+  const student = prefix === "sf" ? currentUser : null;
   return {
-    studentName: $(prefix + "-studentName").value.trim(),
-    usn: $(prefix + "-usn").value.trim().toUpperCase(),
-    department: $(prefix + "-department").value,
-    semester: $(prefix + "-semester").value,
+    studentName: student ? student.name : $(prefix + "-studentName").value.trim(),
+    usn: student ? student.studentId : $(prefix + "-usn").value.trim().toUpperCase(),
+    department: student ? student.department : $(prefix + "-department").value,
+    semester: student ? student.semester : $(prefix + "-semester").value,
     teacherId,
     teacherName: teacher ? teacher.name : "",
     subject: $(prefix + "-subject").value,
@@ -227,12 +152,14 @@ function readFeedbackForm(prefix) {
 // Returns true when valid; shows messages under each invalid field.
 function validateFeedback(prefix, data) {
   const errors = {};
-  if (!data.studentName) errors.studentName = "Student name is required.";
-  else if (!/^[A-Za-z .'-]{2,}$/.test(data.studentName)) errors.studentName = "Use letters only (at least 2).";
-  if (!data.usn) errors.usn = "USN / Student ID is required.";
-  else if (!/^[A-Z0-9-]{4,20}$/.test(data.usn)) errors.usn = "Use 4–20 letters or numbers.";
-  if (!data.department) errors.department = "Please select a department.";
-  if (!data.semester) errors.semester = "Please select a semester.";
+  if (prefix !== "sf") {
+    if (!data.studentName) errors.studentName = "Student name is required.";
+    else if (!/^[A-Za-z .'-]{2,}$/.test(data.studentName)) errors.studentName = "Use letters only (at least 2).";
+    if (!data.usn) errors.usn = "USN / Student ID is required.";
+    else if (!/^[A-Z0-9-]{4,20}$/.test(data.usn)) errors.usn = "Use 4–20 letters or numbers.";
+    if (!data.department) errors.department = "Please select a department.";
+    if (!data.semester) errors.semester = "Please select a semester.";
+  }
   if (!data.teacherId || !data.teacherName) errors.teacherId = "Please select a teacher.";
   if (!data.subject) errors.subject = "Please select a subject.";
   RATING_FIELDS.forEach(([n]) => {
@@ -242,8 +169,10 @@ function validateFeedback(prefix, data) {
   else if (data.comments.length < 10) errors.comments = "Please write at least 10 characters.";
 
   ["studentName","usn","department","semester","teacherId","subject","comments", ...RATING_FIELDS.map(r => r[0])].forEach(key => {
-    $(prefix + "-err-" + key).textContent = errors[key] || "";
-    $(prefix + "-" + key).classList.toggle("invalid", !!errors[key]);
+    const errorEl = $(prefix + "-err-" + key);
+    const fieldEl = $(prefix + "-" + key);
+    if (errorEl) errorEl.textContent = errors[key] || "";
+    if (fieldEl) fieldEl.classList.toggle("invalid", !!errors[key]);
   });
   return Object.keys(errors).length === 0;
 }
@@ -256,7 +185,7 @@ function clearFormErrors(prefix) {
 // ---- Student page form ----
 function setupStudentForm() {
   const form = $("feedbackForm");
-  form.innerHTML = feedbackFormHtml("sf", "Submit Feedback");
+  form.innerHTML = feedbackFormHtml("sf", "Submit Feedback", true);
   $("sf-teacherId").addEventListener("change", () => fillSubjectSelect("sf"));
   form.addEventListener("reset", () => setTimeout(() => { clearFormErrors("sf"); fillSubjectSelect("sf"); }, 0));
   form.addEventListener("submit", async e => {
@@ -278,9 +207,27 @@ let feedbackCache = [];
 
 async function renderAdmin() {
   try {
-    [feedbackCache, teacherCache] = await Promise.all([DataService.getAllFeedback(), DataService.getAllTeachers()]);
+    [feedbackCache, teacherCache] = await Promise.all([
+      DataService.getAllFeedback(),
+      currentUser.role === "admin"
+        ? DataService.getAllTeachers()
+        : Promise.resolve([{ id: currentUser.teacherId, name: currentUser.name,
+            department: currentUser.department, college: currentUser.college, subjects: [] }])
+    ]);
   } catch (err) { toast("Could not load data: " + err.message, "error"); return; }
 
+  $("page-admin").querySelector("h1").textContent =
+    currentUser.role === "admin" ? "Feedback dashboard" : "Feedback for your classes";
+  $("page-admin").querySelector(".subtitle").textContent =
+    currentUser.role === "admin" ? "A complete view of student feedback and teaching experience." :
+      "Feedback submitted by students for your teacher profile.";
+  $("page-admin").querySelector(".toolbar").hidden = currentUser.role !== "admin";
+  $("page-admin").querySelector(".stats").hidden = currentUser.role !== "admin";
+  $("feedbackTable").closest("table").querySelector("thead th:last-child").textContent =
+    currentUser.role === "admin" ? "Actions" : "View";
+  $("feedbackTable").closest("table").querySelectorAll("thead th").forEach((th, index) => {
+    th.hidden = currentUser.role !== "admin" && index < 3;
+  });
   $("statFeedback").textContent = feedbackCache.length;
   $("statTeachers").textContent = teacherCache.length;
   const avg = feedbackCache.length ? feedbackCache.reduce((s, f) => s + overallRating(f), 0) / feedbackCache.length : 0;
@@ -299,8 +246,9 @@ async function renderAdmin() {
 }
 
 function renderFeedbackTable() {
-  const q = $("searchInput").value.trim().toLowerCase();
-  const ft = $("filterTeacher").value, fs = $("filterSubject").value;
+  const isAdmin = currentUser.role === "admin";
+  const q = isAdmin ? $("searchInput").value.trim().toLowerCase() : "";
+  const ft = isAdmin ? $("filterTeacher").value : "", fs = isAdmin ? $("filterSubject").value : "";
   const rows = feedbackCache
     .filter(f => !ft || f.teacherName === ft)
     .filter(f => !fs || f.subject === fs)
@@ -308,13 +256,11 @@ function renderFeedbackTable() {
     .sort((a, b) => b.id - a.id);
 
   if (!rows.length) {
-    $("feedbackTable").innerHTML = `<tr><td colspan="9" class="empty">${feedbackCache.length ? "No feedback matches your search or filters." : "No feedback submitted yet."}</td></tr>`;
+    $("feedbackTable").innerHTML = `<tr><td colspan="${isAdmin ? 9 : 6}" class="empty">${feedbackCache.length ? "No feedback matches your search or filters." : "No feedback submitted yet."}</td></tr>`;
     return;
   }
   $("feedbackTable").innerHTML = rows.map(f => `<tr>
-    <td>${f.id}</td>
-    <td>${escapeHtml(f.studentName)}</td>
-    <td>${escapeHtml(f.usn)}</td>
+    ${isAdmin ? `<td>${f.id}</td><td>${escapeHtml(f.studentName)}</td><td>${escapeHtml(f.usn)}</td>` : ""}
     <td>${escapeHtml(f.teacherName)}</td>
     <td>${escapeHtml(f.subject)}</td>
     <td>${starsHtml(overallRating(f))}</td>
@@ -322,8 +268,8 @@ function renderFeedbackTable() {
     <td>${formatDate(f.date)}</td>
     <td><div class="actions">
       <button class="btn btn-sm btn-view" data-act="view" data-id="${f.id}">View</button>
-      <button class="btn btn-sm btn-edit" data-act="edit" data-id="${f.id}">Edit</button>
-      <button class="btn btn-sm btn-delete" data-act="delete" data-id="${f.id}">Delete</button>
+      ${isAdmin ? `<button class="btn btn-sm btn-edit" data-act="edit" data-id="${f.id}">Edit</button>
+      <button class="btn btn-sm btn-delete" data-act="delete" data-id="${f.id}">Delete</button>` : ""}
     </div></td></tr>`).join("");
 }
 
@@ -401,13 +347,14 @@ async function renderTeachers() {
   try { teacherCache = await DataService.getAllTeachers(); }
   catch (err) { toast("Could not load teachers: " + err.message, "error"); return; }
   if (!teacherCache.length) {
-    $("teacherTable").innerHTML = '<tr><td colspan="5" class="empty">No teachers yet. Add one using the form.</td></tr>';
+    $("teacherTable").innerHTML = '<tr><td colspan="6" class="empty">No teachers yet. Add one using the form.</td></tr>';
     return;
   }
   $("teacherTable").innerHTML = teacherCache.map(t => `<tr>
     <td>${t.id}</td>
     <td>${escapeHtml(t.name)}</td>
     <td>${escapeHtml(t.department)}</td>
+    <td>${escapeHtml(t.college || "")}</td>
     <td>${t.subjects.map(s => `<span class="tag">${escapeHtml(s)}</span>`).join("")}</td>
     <td><div class="actions">
       <button class="btn btn-sm btn-edit" data-tact="edit" data-id="${t.id}">Edit</button>
@@ -421,7 +368,7 @@ function resetTeacherForm() {
   $("teacherFormTitle").textContent = "Add Teacher";
   $("teacherSubmit").textContent = "Add Teacher";
   $("teacherCancel").style.display = "none";
-  ["tName", "tDept", "tSubjects"].forEach(k => { $(k).classList.remove("invalid"); $("err-" + k).textContent = ""; });
+  ["tName", "tDept", "tCollege", "tSubjects"].forEach(k => { $(k).classList.remove("invalid"); $("err-" + k).textContent = ""; });
 }
 
 function setupTeacherForm() {
@@ -431,6 +378,7 @@ function setupTeacherForm() {
     const data = {
       name: $("tName").value.trim(),
       department: $("tDept").value.trim(),
+      college: $("tCollege").value.trim(),
       subjects: [...new Set($("tSubjects").value.split(",").map(s => s.trim()).filter(Boolean))]
     };
     const errors = {};
@@ -438,7 +386,7 @@ function setupTeacherForm() {
     else if (teacherCache.some(t => t.id !== id && t.name.toLowerCase() === data.name.toLowerCase())) errors.tName = "A teacher with this name already exists.";
     if (!data.department) errors.tDept = "Department is required.";
     if (!data.subjects.length) errors.tSubjects = "Add at least one subject.";
-    ["tName", "tDept", "tSubjects"].forEach(k => { $("err-" + k).textContent = errors[k] || ""; $(k).classList.toggle("invalid", !!errors[k]); });
+    ["tName", "tDept", "tCollege", "tSubjects"].forEach(k => { $("err-" + k).textContent = errors[k] || ""; $(k).classList.toggle("invalid", !!errors[k]); });
     if (Object.keys(errors).length) { toast("Please fix the highlighted fields.", "error"); return; }
 
     try {
@@ -457,6 +405,7 @@ function editTeacher(id) {
   $("teacherId").value = t.id;
   $("tName").value = t.name;
   $("tDept").value = t.department;
+  $("tCollege").value = t.college || "";
   $("tSubjects").value = t.subjects.join(", ");
   $("teacherFormTitle").textContent = "Edit Teacher #" + t.id;
   $("teacherSubmit").textContent = "Save Changes";
@@ -478,9 +427,124 @@ async function deleteTeacher(id) {
 /* =====================================================================
    6. NAVIGATION (hash-based pages) + EVENT WIRING
    ===================================================================== */
+function showAuthMode(registering) {
+  $("loginForm").hidden = registering;
+  $("registerForm").hidden = !registering;
+  $("authTitle").textContent = registering ? "Create your account" : "Welcome to Campus Voice";
+  $("authSubtitle").textContent = registering
+    ? "Register as a student or teacher to continue."
+    : "Sign in to continue or create a student or teacher account.";
+}
+
+function updateRegistrationFields() {
+  const isStudent = $("registerRole").value === "student";
+  $("studentIdField").hidden = !isStudent;
+  $("semesterField").hidden = !isStudent;
+  $("registerStudentId").required = isStudent;
+  $("registerSemester").required = isStudent;
+}
+
+function roleHome() {
+  return currentUser.role === "student" ? "feedback" : "admin";
+}
+
+function renderNavigation() {
+  const links = $("navLinks");
+  links.innerHTML = "";
+  const pages = currentUser.role === "admin"
+    ? [["admin", "Dashboard"], ["teachers", "Teachers"]]
+    : currentUser.role === "teacher" ? [["admin", "My feedback"]] : [];
+  pages.forEach(([page, label]) => {
+    const link = document.createElement("a");
+    link.href = "#" + page;
+    link.dataset.page = page;
+    link.textContent = label;
+    links.appendChild(link);
+  });
+  links.hidden = currentUser.role === "student";
+  document.querySelector(".brand").hidden = currentUser.role === "student";
+  $("logoutButton").hidden = false;
+  document.querySelector("footer").hidden = currentUser.role === "student";
+  document.body.dataset.role = currentUser.role;
+}
+
+function setupAuth() {
+  $("showRegister").addEventListener("click", () => showAuthMode(true));
+  $("showLogin").addEventListener("click", () => showAuthMode(false));
+  $("registerRole").addEventListener("change", updateRegistrationFields);
+  $("loginForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    try {
+      const result = await api("POST", "/auth/login", {
+        email: $("loginEmail").value.trim(),
+        password: $("loginPassword").value
+      });
+      currentUser = result.user;
+      location.hash = roleHome();
+      await showPage();
+    } catch (err) {
+      toast("Could not sign in: " + err.message, "error");
+    }
+  });
+  $("registerForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const role = $("registerRole").value;
+    try {
+      const result = await api("POST", "/auth/register", {
+        role,
+        name: $("registerName").value.trim(),
+        email: $("registerEmail").value.trim(),
+        password: $("registerPassword").value,
+        department: $("registerDepartment").value.trim(),
+        college: $("registerCollege").value.trim(),
+        studentId: $("registerStudentId").value.trim(),
+        semester: $("registerSemester").value
+      });
+      currentUser = result.user;
+      $("registerForm").reset();
+      location.hash = roleHome();
+      await showPage();
+    } catch (err) {
+      toast("Could not create account: " + err.message, "error");
+    }
+  });
+  $("logoutButton").addEventListener("click", async () => {
+    try {
+      await api("POST", "/auth/logout");
+      currentUser = null;
+      document.body.dataset.role = "";
+      $("logoutButton").hidden = true;
+      $("navLinks").hidden = true;
+      $("navLinks").innerHTML = "";
+      document.querySelector(".brand").hidden = false;
+      document.querySelector("footer").hidden = false;
+      showAuthMode(false);
+      location.hash = "auth";
+      await showPage();
+    } catch (err) {
+      toast("Could not sign out: " + err.message, "error");
+    }
+  });
+  updateRegistrationFields();
+}
+
 async function showPage() {
-  const page = (location.hash || "#home").slice(1);
-  const valid = ["home", "feedback", "admin", "teachers"].includes(page) ? page : "home";
+  const requested = (location.hash || "#auth").slice(1);
+  const allowed = !currentUser ? ["auth"]
+    : currentUser.role === "student" ? ["feedback"]
+      : currentUser.role === "teacher" ? ["admin"]
+        : ["admin", "teachers"];
+  const valid = allowed.includes(requested) ? requested : (currentUser ? roleHome() : "auth");
+  if (requested !== valid) {
+    location.hash = valid;
+    return;
+  }
+  if (currentUser) renderNavigation();
+  else {
+    $("navLinks").hidden = true;
+    $("logoutButton").hidden = true;
+    document.querySelector("footer").hidden = false;
+  }
   document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === "page-" + valid));
   document.querySelectorAll(".nav-links a").forEach(a => a.classList.toggle("active", a.dataset.page === valid));
   window.scrollTo(0, 0);
@@ -495,11 +559,8 @@ async function showPage() {
   if (valid === "teachers") renderTeachers();
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-  $("storageNote").textContent = USE_API
-    ? "Connected to the Python Flask REST API. Data is stored in SQLite."
-    : "Offline mode: index.html was opened without the server, so data is saved in this browser's localStorage. Run python app.py to use the shared database.";
-  seedTeachers();
+document.addEventListener("DOMContentLoaded", async () => {
+  setupAuth();
   setupStudentForm();
   setupTeacherForm();
 
@@ -532,5 +593,17 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
 
   window.addEventListener("hashchange", showPage);
-  showPage();
+  try {
+    const result = await api("GET", "/auth/me");
+    currentUser = result.user;
+  } catch (err) {
+    $("authSubtitle").textContent = "The secure sign-in service is unavailable. Start the Flask server, then reload this page.";
+    $("loginForm").querySelectorAll("input, button").forEach(control => { control.disabled = true; });
+    $("registerForm").querySelectorAll("input, select, button").forEach(control => { control.disabled = true; });
+  }
+  if (currentUser) {
+    renderNavigation();
+    if (!location.hash || location.hash === "#auth" || location.hash === "#home") location.hash = roleHome();
+  }
+  await showPage();
 });
