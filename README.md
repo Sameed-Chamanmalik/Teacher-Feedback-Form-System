@@ -75,7 +75,7 @@ The server creates `data/feedback.db` automatically on first startup and seeds t
 
 
 
-Change these before the first launch by setting `ADMIN_EMAIL` and `ADMIN_PASSWORD`. The password must be at least 10 characters. Set `FLASK_SECRET_KEY` to a long, random value when deploying; without it, a temporary key is generated at server startup and sessions will expire when the process restarts. For an HTTPS deployment, also set `SESSION_COOKIE_SECURE=true`. The seeded administrator password is hashed in the database. Registration does not allow creating additional administrator accounts.
+The password must be at least 10 characters. Set `FLASK_SECRET_KEY` to a long, random value when deploying; without it, a temporary key is generated at server startup and sessions will expire when the process restarts. For an HTTPS deployment, also set `SESSION_COOKIE_SECURE=true`. The seeded administrator password is hashed in the database. Registration does not allow creating additional administrator accounts.
 
 Student registration requires name, email, password, department, college, student ID/USN, and semester. Teacher registration requires name, email, password, department, and college; the teacher profile is created with a starter `General` subject, which an administrator can edit in the teacher directory.
 
@@ -89,8 +89,6 @@ The server uses these optional environment variables:
 | `DATABASE_URL` | `sqlite:///data/feedback.db` | SQLAlchemy-compatible database URL |
 | `FLASK_SECRET_KEY` | Random per server process | Secret used to sign login sessions; configure a stable value when deploying |
 | `SESSION_COOKIE_SECURE` | `false` | Set to `true` when serving over HTTPS |
-| `ADMIN_EMAIL` | `campusvoice.admin@gmail.com` | Initial administrator email, used only when creating the first admin |
-| `ADMIN_PASSWORD` | `CampusVoiceAdmin!2026` | Initial administrator password, used only when creating the first admin |
 
 PowerShell examples:
 
