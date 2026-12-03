@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#f6f7fb">
+<meta name="description" content="A simple, thoughtful way for students to share feedback about their teachers.">
+<title>Teacher Feedback | Campus Voice</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/theme.css">
+</head>
+<body>
+<header><nav class="nav">
+  <a href="#home" class="brand">🎓 Campus Voice</a>
+  <div class="nav-links" aria-label="Main navigation"><a href="#home" data-page="home">Home</a><a href="#feedback" data-page="feedback">Share feedback</a><a href="#admin" data-page="admin">Dashboard</a><a href="#teachers" data-page="teachers">Teachers</a></div>
+</nav></header>
+<div id="toasts" aria-live="polite"></div>
+<main>
+  <section id="page-home" class="page"><div class="hero">
+    <h1>Better learning starts with being heard.</h1>
+    <p>Your perspective helps teachers grow and classrooms get better. Share thoughtful, confidential feedback in just a few minutes.</p>
+    <div class="hero-actions"><a href="#feedback" class="btn btn-primary">Share your feedback <span aria-hidden="true">→</span></a><a href="#admin" class="btn btn-outline">Explore dashboard</a></div>
+  </div>
+  <div class="features"><div class="card"><h3>✦ Student voice</h3><p>Rate teaching quality, communication and punctuality with a simple 1–5 star scale.</p></div><div class="card"><h3>▤ Clear insights</h3><p>Administrators can review, search and manage feedback from one helpful dashboard.</p></div><div class="card"><h3>♧ Teacher directory</h3><p>Keep teacher profiles and subjects organized so students can find the right class.</p></div></div>
+  <p class="note" id="storageNote"></p></section>
+  <section id="page-feedback" class="page"><h1>Share your feedback</h1><p class="subtitle">A few honest reflections can make a real difference. Fields marked <span class="req">*</span> are required.</p><form id="feedbackForm" class="form-card" novalidate></form></section>
+  <section id="page-admin" class="page"><h1>Feedback dashboard</h1><p class="subtitle">A complete view of student feedback and teaching experience.</p>
+    <div class="stats"><div class="stat"><div class="label">Feedback submissions</div><div class="value" id="statFeedback">0</div></div><div class="stat"><div class="label">Teachers</div><div class="value" id="statTeachers">0</div></div><div class="stat"><div class="label">Average rating</div><div class="value" id="statAvg">0.0</div></div></div>
+    <div class="toolbar"><input type="text" id="searchInput" aria-label="Search feedback" placeholder="Search student, teacher, subject or comment"><select id="filterTeacher" aria-label="Filter by teacher"><option value="">All teachers</option></select><select id="filterSubject" aria-label="Filter by subject"><option value="">All subjects</option></select><button class="btn btn-outline" id="clearFilters" type="button">Clear</button></div>
+    <div class="table-wrap"><table><thead><tr><th>ID</th><th>Student</th><th>USN</th><th>Teacher</th><th>Subject</th><th>Rating</th><th>Comments</th><th>Date</th><th>Actions</th></tr></thead><tbody id="feedbackTable"></tbody></table></div>
+  </section>
+  <section id="page-teachers" class="page"><h1>Teacher directory</h1><p class="subtitle">Manage teacher profiles and the subjects available in the feedback form.</p>
+    <div class="two-col"><form id="teacherForm" class="form-card" novalidate><h2 id="teacherFormTitle">Add a teacher</h2><input type="hidden" id="teacherId">
+      <div style="margin-bottom:14px"><label for="tName">Teacher name <span class="req">*</span></label><input type="text" id="tName" maxlength="80"><div class="field-error" id="err-tName"></div></div>
+      <div style="margin-bottom:14px"><label for="tDept">Department <span class="req">*</span></label><input type="text" id="tDept" maxlength="80" placeholder="e.g. Computer Science"><div class="field-error" id="err-tDept"></div></div>
+      <div><label for="tSubjects">Subjects <span class="req">*</span></label><input type="text" id="tSubjects" maxlength="300" placeholder="e.g. Data Structures, DBMS"><div class="hint">Separate multiple subjects with commas.</div><div class="field-error" id="err-tSubjects"></div></div>
+      <div class="form-actions"><button type="submit" class="btn btn-primary" id="teacherSubmit">Add teacher</button><button type="button" class="btn btn-outline" id="teacherCancel" style="display:none">Cancel edit</button></div>
+    </form><div><h2>All teachers</h2><div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Department</th><th>Subjects</th><th>Actions</th></tr></thead><tbody id="teacherTable"></tbody></table></div></div></div>
+  </section>
+</main>
+<div class="modal-bg" id="modalBg"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-head"><h2 id="modalTitle">Feedback</h2><button class="close-x" id="modalClose" aria-label="Close">&times;</button></div><div id="modalBody"></div></div></div>
+<footer>Campus Voice <span aria-hidden="true">·</span> Teacher Feedback System</footer>
+<script src="js/app.js"></script><script src="js/branding.js"></script>
+</body></html>
